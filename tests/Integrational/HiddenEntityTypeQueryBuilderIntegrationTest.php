@@ -56,4 +56,46 @@ final class HiddenEntityTypeQueryBuilderIntegrationTest extends TestCase
 
         self::assertSame($user->id, $form->getData()?->id);
     }
+
+    public function testSharedQueryBuilderIsNotMutatedAndKeepsScope(): void
+    {
+        $kernel = new TestKernel('test', true);
+        $kernel->boot();
+
+        $container = $kernel->getContainer();
+        /** @var EntityManagerInterface $em */
+        $em = $container->get(EntityManagerInterface::class);
+        $factory = $container->get(FormFactoryInterface::class);
+
+        $schemaTool = new SchemaTool($em);
+        $schemaTool->dropSchema([$em->getClassMetadata(TestUser::class)]);
+        $schemaTool->createSchema([$em->getClassMetadata(TestUser::class)]);
+
+        $a1 = new TestUser('a1@a.test');
+        $a2 = new TestUser('a2@a.test');
+        $b1 = new TestUser('b1@b.test');
+        \array_map($em->persist(...), [$a1, $a2, $b1]);
+        $em->flush();
+
+        $scoped = $em->getRepository(TestUser::class)->createQueryBuilder('u')
+            ->where('u.email LIKE :tenant')
+            ->setParameter('tenant', '%@a.test');
+        $dqlBefore = $scoped->getDQL();
+        $options = ['class' => TestUser::class, 'data_class' => null, 'query_builder' => $scoped];
+
+        $first = $factory->create(HiddenEntityType::class, null, $options);
+        $first->submit((string) $a1->id);
+        $second = $factory->create(HiddenEntityType::class, null, $options);
+        $second->submit((string) $a2->id);
+        $foreign = $factory->create(HiddenEntityType::class, null, $options);
+        $foreign->submit((string) $b1->id);
+
+        $kernel->shutdown();
+
+        self::assertSame($a1->id, $first->getData()?->id);
+        self::assertSame($a2->id, $second->getData()?->id);
+        self::assertFalse($foreign->isSynchronized());
+        self::assertSame($dqlBefore, $scoped->getDQL());
+        self::assertCount(1, $scoped->getParameters());
+    }
 }

@@ -164,6 +164,9 @@ class HiddenEntityType extends AbstractType
 
     private function prepareQueryBuilder(QueryBuilder $qb, string $idFieldName, mixed $id): QueryBuilder
     {
+        // never mutate the shared option value: predicates would accumulate across submits and forms
+        $qb = clone $qb;
+
         if (!\preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $idFieldName)) {
             throw new InvalidArgumentException(\sprintf('Invalid field name "%s".', $idFieldName));
         }
