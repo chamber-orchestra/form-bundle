@@ -39,11 +39,18 @@ readonly class JsonStringToArrayTransformer implements DataTransformerInterface
             return null;
         }
 
+        if (!\is_string($value)) {
+            throw TransformationFailedException::notAllowedType($value, ['string']);
+        }
+
         try {
-            /** @var array<mixed> $decoded */
             $decoded = \json_decode($value, true, 512, \JSON_BIGINT_AS_STRING | \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new TransformationFailedException('Could not parse JSON into array.', $e->getCode(), $e);
+        }
+
+        if (null !== $decoded && !\is_array($decoded)) {
+            throw new TransformationFailedException('JSON must be an object or an array.');
         }
 
         return $decoded;

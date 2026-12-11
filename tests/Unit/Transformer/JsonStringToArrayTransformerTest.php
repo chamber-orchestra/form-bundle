@@ -57,4 +57,31 @@ final class JsonStringToArrayTransformerTest extends TestCase
 
         self::assertNull($transformer->reverseTransform(''));
     }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function nonArrayPayloads(): iterable
+    {
+        yield 'int' => ['123'];
+        yield 'string' => ['"hello"'];
+        yield 'bool' => ['true'];
+        yield 'float' => ['1.5'];
+        yield 'php int' => [123];
+        yield 'php array' => [['a']];
+        yield 'php bool' => [true];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonArrayPayloads')]
+    public function testReverseTransformRejectsNonArrayJsonAndNonStringInput(mixed $input): void
+    {
+        $this->expectException(TransformationFailedException::class);
+
+        (new JsonStringToArrayTransformer())->reverseTransform($input);
+    }
+
+    public function testReverseTransformKeepsBigIntegersAsStringsAndAssociativeArrays(): void
+    {
+        $result = (new JsonStringToArrayTransformer())->reverseTransform('{"id":12345678901234567890,"o":{"a":1},"l":[1,2]}');
+
+        self::assertSame(['id' => '12345678901234567890', 'o' => ['a' => 1], 'l' => [1, 2]], $result);
+    }
 }
