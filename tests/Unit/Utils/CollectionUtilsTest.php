@@ -26,4 +26,67 @@ final class CollectionUtilsTest extends TestCase
 
         self::assertSame([2, 3, 4], \array_values($source->toArray()));
     }
+
+    public function testSyncDoesNotUseQuadraticContains(): void
+    {
+        $source = new class([1, 2, 3]) extends ArrayCollection {
+            public int $containsCalls = 0;
+
+            public function contains(mixed $element): bool
+            {
+                ++$this->containsCalls;
+
+                return parent::contains($element);
+            }
+        };
+
+        CollectionUtils::sync($source, [2, 3, 4]);
+
+        self::assertSame(0, $source->containsCalls);
+    }
+
+    public function testSyncKeepsObjectIdentityNotEquality(): void
+    {
+        $a = new \stdClass();
+        $a->id = 1;
+        $sameId = new \stdClass();
+        $sameId->id = 1;
+        $source = new ArrayCollection([$a]);
+
+        CollectionUtils::sync($source, [$sameId]);
+
+        self::assertSame([$sameId], \array_values($source->toArray()));
+    }
+
+    public function testSyncIsStrictAcrossTypes(): void
+    {
+        $source = new ArrayCollection([1, '2', true, null, 1.5, [1]]);
+
+        CollectionUtils::sync($source, ['1', 2, 1, 1.5, [1], [2]]);
+
+        // strictly equal elements are kept, loosely equal ones (1 vs '1', true) are replaced
+        self::assertSame([1, 1.5, [1], '1', 2, [2]], \array_values($source->toArray()));
+    }
+
+    public function testSyncKeepsRetainedOrderAndKeysAndAddsDuplicatesOnce(): void
+    {
+        $source = new ArrayCollection(['x' => 'a', 'y' => 'b', 'z' => 'c']);
+
+        CollectionUtils::sync($source, ['c', 'a', 'd', 'd']);
+
+        self::assertSame(['x' => 'a', 'z' => 'c', 0 => 'd'], $source->toArray());
+    }
+
+    public function testSyncAcceptsGeneratorAndEmptyTargets(): void
+    {
+        $source = new ArrayCollection([1, 2]);
+        CollectionUtils::sync($source, (static function () { yield 'k' => 2; yield 'k' => 3; })());
+        self::assertSame([2, 3], \array_values($source->toArray()));
+
+        CollectionUtils::sync($source, []);
+        self::assertTrue($source->isEmpty());
+
+        CollectionUtils::sync($source, new \ArrayIterator([5]));
+        self::assertSame([5], \array_values($source->toArray()));
+    }
 }
