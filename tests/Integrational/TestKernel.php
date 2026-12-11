@@ -23,6 +23,8 @@ use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+
 final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
@@ -63,6 +65,13 @@ final class TestKernel extends Kernel
             ->public();
 
         if (\class_exists(DoctrineBundle::class)) {
+            $container->services()
+                ->set(SqlCollector::class)
+                ->public();
+            $container->services()
+                ->set('test.dbal_logging_middleware', \Doctrine\DBAL\Logging\Middleware::class)
+                ->args([service(SqlCollector::class)])
+                ->tag('doctrine.middleware');
             $container->extension('doctrine', [
                 'dbal' => [
                     'driver' => 'pdo_sqlite',

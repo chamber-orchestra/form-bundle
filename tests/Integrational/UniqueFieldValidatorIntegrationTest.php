@@ -50,4 +50,36 @@ final class UniqueFieldValidatorIntegrationTest extends KernelTestCase
         self::assertSame(UniqueField::ALREADY_USED_ERROR, $violations[0]->getCode());
         self::assertCount(0, $noViolations);
     }
+
+    public function testExistenceQueryIsBoundedAndDoesNotCountAllMatches(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+        $em = $container->get(EntityManagerInterface::class);
+        $validator = $container->get(ValidatorInterface::class);
+
+        $schemaTool = new SchemaTool($em);
+        $schemaTool->dropSchema([$em->getClassMetadata(TestUser::class)]);
+        $schemaTool->createSchema([$em->getClassMetadata(TestUser::class)]);
+
+        for ($i = 0; $i < 5; ++$i) {
+            $em->persist(new TestUser('dup@example.com'));
+        }
+        $em->flush();
+        $em->clear();
+
+        $constraint = new UniqueField();
+        $constraint->entityClass = TestUser::class;
+        $constraint->fields = ['email'];
+
+        $collector = $container->get(SqlCollector::class);
+        $collector->statements = [];
+        $violations = $validator->validate('dup@example.com', $constraint);
+        $selects = \array_values(\array_filter($collector->statements, static fn (string $sql): bool => \str_starts_with($sql, 'SELECT')));
+
+        self::assertCount(1, $violations);
+        self::assertCount(1, $selects);
+        self::assertStringNotContainsStringIgnoringCase('COUNT(', $selects[0]);
+        self::assertStringContainsStringIgnoringCase('LIMIT 1', $selects[0]);
+    }
 }

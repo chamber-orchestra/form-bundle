@@ -52,10 +52,10 @@ class UniqueFieldValidator extends ConstraintValidator
             }
         }
 
-        $criteria = $this->buildCriteria($constraint, $normalized, $value);
-        $results = $this->getRepository($constraint)->matching($criteria);
-        $resultsCount = $results->count();
-        if (0 === $resultsCount) {
+        // LazyCriteriaCollection::count() ignores maxResults and runs an unbounded COUNT(*),
+        // so fetch at most one row instead.
+        $criteria = $this->buildCriteria($constraint, $normalized, $value)->setMaxResults(1);
+        if ([] === $this->getRepository($constraint)->matching($criteria)->toArray()) {
             return;
         }
 
