@@ -58,12 +58,17 @@ trait ApiFormTrait
     /** @return array<string, mixed> */
     private function convertRequestToArray(Request $request): array
     {
-        $data = [];
-        if ('json' === $request->getContentTypeFormat() && $request->getContent()) {
-            try {
-                $data = $request->toArray();
-            } catch (\Throwable $e) {
-                throw new BadRequestHttpException('Could not convert content into valid JSON.', $e);
+        // JSON bodies ignore the request bag (no contract for mixing); multipart/urlencoded use it.
+        // Uploaded files replace body values with the same key.
+        $data = $request->request->all();
+        if ('json' === $request->getContentTypeFormat()) {
+            $data = [];
+            if ($request->getContent()) {
+                try {
+                    $data = $request->toArray();
+                } catch (\Throwable $e) {
+                    throw new BadRequestHttpException('Could not convert content into valid JSON.', $e);
+                }
             }
         }
 

@@ -52,7 +52,7 @@ return [
 
 Use `FormTrait` for standard HTML form submissions and `ApiFormTrait` for JSON API endpoints.
 
-`handleFormCall()` accepts a form class or instance, handles the request, and returns a view or response. `handleApiCall()` does the same for API endpoints -- it automatically parses JSON payloads for `MutationForm` types and merges uploaded files.
+`handleFormCall()` accepts a form class or instance, handles the request, and returns a view or response. `handleApiCall()` does the same for API endpoints -- it automatically parses JSON payloads for `MutationForm` types and merges uploaded files. For `multipart/form-data` and urlencoded requests the text and nested fields come from the request body (including `_token`) and uploaded files replace body values with the same key; for JSON requests only the JSON body (plus files) is used and stray form fields are ignored. Multipart is read by PHP only for POST (PUT/PATCH multipart bodies are not parsed by PHP).
 
 `onFormSubmitted()` checks validity, returns a `ValidationFailedView` on failure, or invokes the callback on success:
 
@@ -92,7 +92,7 @@ Extend `QueryForm` for GET requests or `MutationForm` for POST/PUT/PATCH request
 
 `handleApiCall()` checks the request method against the form's configured `method` option before submitting a `MutationForm`; a mismatch throws `SubmittedFormRequiredException` (HTTP 400) and the callback is not invoked. `MutationForm` defaults to `POST`, so PUT/PATCH endpoints must set it explicitly: `'method' => 'PATCH'`.
 
-CSRF is off by default because bearer-token APIs are not exposed to it. For cookie-authenticated endpoints enable it per form (`'csrf_protection' => true`) and send the token as `_token` in the JSON body (or a form field for multipart requests); it is validated on submit.
+CSRF is off by default because bearer-token APIs are not exposed to it. For cookie-authenticated endpoints enable it per form (`'csrf_protection' => true`) and send the token as `_token` in the JSON body (or a form field for multipart requests); it is validated on submit. Real CSRF validation needs `symfony/security-csrf` (a dev dependency of this package, install it in your app).
 
 ### Data Transformers
 

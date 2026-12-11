@@ -51,6 +51,26 @@ final class ApiFormTraitTest extends TestCase
         self::assertSame(['payload' => ['id' => 1], 'file' => ['name' => 'upload.txt']], $result);
     }
 
+    public function testConvertRequestToArrayUsesRequestBagForMultipartAndFilesWin(): void
+    {
+        $host = new class {
+            use ApiFormTrait;
+
+            public function exposeConvertRequestToArray(Request $request): array
+            {
+                return $this->convertRequestToArray($request);
+            }
+        };
+
+        $request = Request::create('/test', 'POST', ['title' => 'T', 'a' => ['b' => '1', 'file' => 'x'], '_token' => 't']);
+        $request->files->set('a', ['file' => ['name' => 'upload.txt']]);
+
+        self::assertSame(
+            ['title' => 'T', 'a' => ['b' => '1', 'file' => ['name' => 'upload.txt']], '_token' => 't'],
+            $host->exposeConvertRequestToArray($request)
+        );
+    }
+
     public function testConvertRequestToArrayThrowsOnInvalidJson(): void
     {
         $host = new class {

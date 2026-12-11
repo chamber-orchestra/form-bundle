@@ -56,7 +56,8 @@
     "phpstan/phpstan": "^2.2",
     "phpstan/phpstan-symfony": "^2.0.20",
     "phpstan/phpstan-doctrine": "^2.0.28",
-    "friendsofphp/php-cs-fixer": "^3.95"
+    "friendsofphp/php-cs-fixer": "^3.95",
+    "symfony/security-csrf": "8.2.*"
   },
   "autoload": {
     "psr-4": {
