@@ -88,7 +88,11 @@ final class SearchCourseAction
 
 ### API Form Types
 
-Extend `QueryForm` for GET requests or `MutationForm` for POST/PUT/PATCH requests. Both disable CSRF protection and use empty block prefixes for clean JSON input/output.
+Extend `QueryForm` for GET requests or `MutationForm` for POST/PUT/PATCH requests. Both disable CSRF protection by default and use empty block prefixes for clean JSON input/output.
+
+`handleApiCall()` checks the request method against the form's configured `method` option before submitting a `MutationForm`; a mismatch throws `SubmittedFormRequiredException` (HTTP 400) and the callback is not invoked. `MutationForm` defaults to `POST`, so PUT/PATCH endpoints must set it explicitly: `'method' => 'PATCH'`.
+
+CSRF is off by default because bearer-token APIs are not exposed to it. For cookie-authenticated endpoints enable it per form (`'csrf_protection' => true`) and send the token as `_token` in the JSON body (or a form field for multipart requests); it is validated on submit.
 
 ### Data Transformers
 
@@ -97,7 +101,7 @@ Extend `QueryForm` for GET requests or `MutationForm` for POST/PUT/PATCH request
 | `TextToBoolTransformer` | Converts `"true"`, `"1"`, `"yes"` to boolean |
 | `DateTimeToNumberTransformer` | Converts Unix timestamps to `DateTimeInterface` objects |
 | `ArrayToStringTransformer` | Converts arrays to/from comma-separated strings |
-| `JsonStringToArrayTransformer` | Parses JSON strings to arrays (handles empty strings) |
+| `JsonStringToArrayTransformer` | Parses JSON strings to arrays (empty string and `null` give `null`; JSON scalars and non-string input throw `TransformationFailedException`) |
 
 ### HiddenEntityType
 
@@ -110,6 +114,12 @@ Validates field uniqueness against Doctrine repositories. Supports multiple fiel
 ### ProblemNormalizer
 
 Extends Symfony's `ProblemNormalizer` to translate exception messages when the exception implements `TranslatableExceptionInterface`. This ensures localized error messages in RFC 9457 problem detail responses.
+
+### Security and behaviour notes
+
+- `HiddenEntityType` without `query_builder` loads any entity of `class` by id: this is a lookup, not an authorization check. Pass a scoped `query_builder` (tenant / owner / status conditions) or validate access with a voter in the consumer. The given builder is cloned per submit and never modified.
+- `UniqueField` is a UX validator and races under concurrency: always add a database unique constraint.
+- Upgrade notes: `MutationForm` endpoints now reject requests whose method differs from the form's `method` option; `CollectionUtils::sync()` now adds duplicate target elements once.
 
 ## Response Views
 

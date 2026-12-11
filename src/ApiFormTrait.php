@@ -38,6 +38,11 @@ trait ApiFormTrait
         }
 
         if ($form->getConfig()->getType()->getInnerType() instanceof MutationForm) {
+            // unlike handleRequest(), submit() does not look at the HTTP method: enforce the configured one
+            if ($form->getConfig()->getMethod() !== $request->getMethod()) {
+                throw $this->createSubmittedFormRequiredException($form::class);
+            }
+
             $form->submit($this->convertRequestToArray($request));
         } else {
             $form->handleRequest($request);

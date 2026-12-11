@@ -75,12 +75,12 @@ final class JsonStringToArrayTransformerTest extends TestCase
     {
         $this->expectException(TransformationFailedException::class);
 
-        (new JsonStringToArrayTransformer())->reverseTransform($input);
+        new JsonStringToArrayTransformer()->reverseTransform($input);
     }
 
     public function testReverseTransformKeepsBigIntegersAsStringsAndAssociativeArrays(): void
     {
-        $result = (new JsonStringToArrayTransformer())->reverseTransform('{"id":12345678901234567890,"o":{"a":1},"l":[1,2]}');
+        $result = new JsonStringToArrayTransformer()->reverseTransform('{"id":12345678901234567890,"o":{"a":1},"l":[1,2]}');
 
         self::assertSame(['id' => '12345678901234567890', 'o' => ['a' => 1], 'l' => [1, 2]], $result);
     }

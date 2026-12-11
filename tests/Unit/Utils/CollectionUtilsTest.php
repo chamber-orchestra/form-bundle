@@ -80,7 +80,10 @@ final class CollectionUtilsTest extends TestCase
     public function testSyncAcceptsGeneratorAndEmptyTargets(): void
     {
         $source = new ArrayCollection([1, 2]);
-        CollectionUtils::sync($source, (static function () { yield 'k' => 2; yield 'k' => 3; })());
+        CollectionUtils::sync($source, (static function () {
+            yield 'k' => 2;
+            yield 'k' => 3;
+        })());
         self::assertSame([2, 3], \array_values($source->toArray()));
 
         CollectionUtils::sync($source, []);
