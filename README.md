@@ -52,7 +52,7 @@ return [
 
 Use `FormTrait` for standard HTML form submissions and `ApiFormTrait` for JSON API endpoints.
 
-`handleFormCall()` accepts a form class or instance, handles the request, and returns a view or response. `handleApiCall()` does the same for API endpoints -- it automatically parses JSON payloads for `MutationForm` types and merges uploaded files. For `multipart/form-data` and urlencoded requests the text and nested fields come from the request body (including `_token`) and uploaded files replace body values with the same key; for JSON requests only the JSON body (plus files) is used and stray form fields are ignored. Multipart is read by PHP only for POST (PUT/PATCH multipart bodies are not parsed by PHP).
+`handleFormCall()` accepts a form class or instance, handles the request, and returns a view or response. `handleApiCall()` does the same for API endpoints -- it automatically parses JSON payloads for `MutationForm` types and merges uploaded files. For `multipart/form-data` and urlencoded requests the text and nested fields come from the request body (including `_token`) and uploaded files replace body values with the same key; for JSON requests only the JSON body (plus files) is used and stray form fields are ignored. Multipart and urlencoded bodies of PUT and PATCH requests are parsed too: `Request::createFromGlobals()` uses PHP's `request_parse_body()` (PHP 8.4+, so on the required PHP 8.5 there is no difference to POST; `PhpParsesPutPatchMultipartTest` proves it against the built-in server).
 
 `onFormSubmitted()` checks validity, returns a `ValidationFailedView` on failure, or invokes the callback on success:
 
