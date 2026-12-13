@@ -79,7 +79,7 @@ trait ApiFormTrait
         $format = $request->getContentTypeFormat();
         if ('json' === $format || 'json' === Request::getStructuredSuffixFormat($request->headers->get('CONTENT_TYPE'))) {
             $data = [];
-            if ($request->getContent()) {
+            if ('' !== $request->getContent()) {
                 try {
                     $data = $request->toArray();
                 } catch (\Throwable $e) {

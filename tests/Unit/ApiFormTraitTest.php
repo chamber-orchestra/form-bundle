@@ -97,6 +97,35 @@ final class ApiFormTraitTest extends TestCase
         $host->exposeConvertRequestToArray($request);
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function scalarJsonBodies(): iterable
+    {
+        yield 'zero' => ['0'];
+        yield 'false' => ['false'];
+        yield 'null' => ['null'];
+        yield 'one' => ['1'];
+        yield 'string' => ['"x"'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('scalarJsonBodies')]
+    public function testConvertRequestToArrayRejectsScalarJsonBodies(string $body): void
+    {
+        $host = new class {
+            use ApiFormTrait;
+
+            public function exposeConvertRequestToArray(Request $request): array
+            {
+                return $this->convertRequestToArray($request);
+            }
+        };
+
+        $request = Request::create('/test', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+
+        $this->expectException(BadRequestHttpException::class);
+
+        $host->exposeConvertRequestToArray($request);
+    }
+
     public function testConvertRequestToArrayWithFilesOnly(): void
     {
         $host = new class {
