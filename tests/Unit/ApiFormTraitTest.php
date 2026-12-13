@@ -116,6 +116,94 @@ final class ApiFormTraitTest extends TestCase
         self::assertSame(['file' => ['name' => 'upload.txt']], $result);
     }
 
+    public function testPatchKeepsOmittedFieldsAndAppliesExplicitNull(): void
+    {
+        $form = Forms::createFormFactory()->create(ApiFormTraitTestPatchForm::class, ['title' => 'old', 'body' => 'keep', 'meta' => ['a' => 'A', 'b' => 'B']], ['method' => 'PATCH']);
+        $this->createHost('PATCH', '{"title":null,"meta":{"a":"new"}}')->exposeHandleApiCall($form);
+
+        self::assertSame(['title' => null, 'body' => 'keep', 'meta' => ['a' => 'new', 'b' => 'B']], $form->getData());
+    }
+
+    public function testPostReplacesOmittedFields(): void
+    {
+        $form = Forms::createFormFactory()->create(ApiFormTraitTestPatchForm::class, ['title' => 'old', 'body' => 'keep', 'meta' => ['a' => 'A', 'b' => 'B']], ['method' => 'POST']);
+        $this->createHost('POST', '{"title":"t"}')->exposeHandleApiCall($form);
+
+        self::assertNull($form->getData()['body']);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function jsonTypes(): iterable
+    {
+        yield 'plain' => ['application/json'];
+        yield 'charset' => ['application/json; charset=utf-8'];
+        yield 'vnd.api' => ['application/vnd.api+json'];
+        yield 'ld' => ['application/ld+json'];
+        yield 'problem' => ['application/problem+json'];
+        yield 'merge-patch' => ['application/merge-patch+json'];
+        yield 'upper' => ['Application/VND.API+JSON; charset=UTF-8'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('jsonTypes')]
+    public function testJsonFamilyBodiesAreDecoded(string $type): void
+    {
+        $request = Request::create('/t', 'POST', [], [], [], ['CONTENT_TYPE' => $type], '{"name":"x"}');
+
+        self::assertSame(['name' => 'x'], $this->convert($request));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('jsonTypes')]
+    public function testMalformedJsonFamilyBodyIsRejected(string $type): void
+    {
+        $this->expectException(BadRequestHttpException::class);
+        $this->convert(Request::create('/t', 'POST', [], [], [], ['CONTENT_TYPE' => $type], '{'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unsupportedTypes(): iterable
+    {
+        yield 'xml' => ['application/xml'];
+        yield 'text' => ['text/plain'];
+        yield 'octet' => ['application/octet-stream'];
+        yield 'xml suffix' => ['application/atom+xml'];
+        yield 'none' => [''];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsupportedTypes')]
+    public function testUnsupportedNonEmptyBodyIsRejectedNotSubmittedAsEmpty(string $type): void
+    {
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException::class);
+        $this->convert(Request::create('/t', 'POST', [], [], [], ['CONTENT_TYPE' => $type], 'data'));
+    }
+
+    public function testEmptyBodiesAndUrlencodedAreAccepted(): void
+    {
+        self::assertSame([], $this->convert(Request::create('/t', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/vnd.api+json'])));
+        self::assertSame([], $this->convert(Request::create('/t', 'POST', [], [], [], ['CONTENT_TYPE' => 'text/plain'])));
+        self::assertSame(['a' => '1'], $this->convert(Request::create('/t', 'POST', ['a' => '1'])));
+    }
+
+    public function testJsonFamilyIgnoresStrayRequestBag(): void
+    {
+        $request = Request::create('/t', 'POST', ['a' => 'bag'], [], [], ['CONTENT_TYPE' => 'application/ld+json'], '{"a":"json"}');
+
+        self::assertSame(['a' => 'json'], $this->convert($request));
+    }
+
+    private function convert(Request $request): array
+    {
+        $host = new class {
+            use ApiFormTrait;
+
+            public function exposeConvertRequestToArray(Request $request): array
+            {
+                return $this->convertRequestToArray($request);
+            }
+        };
+
+        return $host->exposeConvertRequestToArray($request);
+    }
+
     public function testHandleApiCallThrowsOnNullRequest(): void
     {
         $stack = new RequestStack();
@@ -195,10 +283,10 @@ final class ApiFormTraitTest extends TestCase
         self::assertTrue($called);
     }
 
-    private function createHost(string $method): object
+    private function createHost(string $method, string $body = '{"name":"x"}'): object
     {
         $stack = new RequestStack();
-        $stack->push(Request::create('/test', $method, [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"name":"x"}'));
+        $stack->push(Request::create('/test', $method, [], [], [], ['CONTENT_TYPE' => 'application/json'], $body));
         $container = $this->createStub(ContainerInterface::class);
         $container->method('get')->willReturnCallback(static fn (string $id) => match ($id) {
             'request_stack' => $stack,
@@ -227,5 +315,19 @@ final class ApiFormTraitTestMutationForm extends \ChamberOrchestra\FormBundle\Ty
     public function buildForm(\Symfony\Component\Form\FormBuilderInterface $builder, array $options): void
     {
         $builder->add('name', \Symfony\Component\Form\Extension\Core\Type\TextType::class);
+    }
+}
+
+final class ApiFormTraitTestPatchForm extends \ChamberOrchestra\FormBundle\Type\Api\MutationForm
+{
+    public function buildForm(\Symfony\Component\Form\FormBuilderInterface $builder, array $options): void
+    {
+        $builder
+            ->add('title', \Symfony\Component\Form\Extension\Core\Type\TextType::class, ['required' => false])
+            ->add('body', \Symfony\Component\Form\Extension\Core\Type\TextType::class, ['required' => false])
+            ->add('meta', \Symfony\Component\Form\Extension\Core\Type\FormType::class, ['compound' => true, 'required' => false])
+        ;
+        $builder->get('meta')->add('a', \Symfony\Component\Form\Extension\Core\Type\TextType::class, ['required' => false]);
+        $builder->get('meta')->add('b', \Symfony\Component\Form\Extension\Core\Type\TextType::class, ['required' => false]);
     }
 }

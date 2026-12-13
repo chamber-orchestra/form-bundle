@@ -15,9 +15,12 @@ use ChamberOrchestra\FormBundle\Type\Api\MutationForm;
 use ChamberOrchestra\ViewBundle\View\ViewInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\Util\ServerParams;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 
 /**
  * @phpstan-require-extends AbstractController
@@ -43,7 +46,13 @@ trait ApiFormTrait
                 throw $this->createSubmittedFormRequiredException($form::class);
             }
 
-            $form->submit($this->convertRequestToArray($request));
+            // the request handler is bypassed, so reproduce its post_max_size check (CSRF skips validation when exceeded)
+            if ($this->createServerParams()->hasPostMaxSizeBeenExceeded()) {
+                throw new HttpException(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, 'The request body exceeds post_max_size.');
+            }
+
+            // PATCH keeps omitted fields; POST/PUT replace the whole form
+            $form->submit($this->convertRequestToArray($request), 'PATCH' !== $request->getMethod());
         } else {
             $form->handleRequest($request);
         }
@@ -55,13 +64,20 @@ trait ApiFormTrait
         return $this->onFormSubmitted($form, $callable);
     }
 
+    /** Overridable seam: post_max_size is PHP_INI_PERDIR and cannot be changed at runtime. */
+    protected function createServerParams(): ServerParams
+    {
+        return new ServerParams($this->container->get('request_stack'));
+    }
+
     /** @return array<string, mixed> */
     private function convertRequestToArray(Request $request): array
     {
         // JSON bodies ignore the request bag (no contract for mixing); multipart/urlencoded use it.
         // Uploaded files replace body values with the same key.
         $data = $request->request->all();
-        if ('json' === $request->getContentTypeFormat()) {
+        $format = $request->getContentTypeFormat();
+        if ('json' === $format || 'json' === Request::getStructuredSuffixFormat($request->headers->get('CONTENT_TYPE'))) {
             $data = [];
             if ($request->getContent()) {
                 try {
@@ -70,6 +86,8 @@ trait ApiFormTrait
                     throw new BadRequestHttpException('Could not convert content into valid JSON.', $e);
                 }
             }
+        } elseif ('form' !== $format && '' !== $request->getContent()) {
+            throw new UnsupportedMediaTypeHttpException('Unsupported request content type.');
         }
 
         return \array_replace_recursive($data, $request->files->all());

@@ -21,17 +21,21 @@ use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Extension\HttpFoundation\HttpFoundationExtension;
+use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\Form\Util\ServerParams;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Security\Csrf\CsrfTokenManager;
 use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
 use Symfony\Component\Security\Csrf\TokenStorage\TokenStorageInterface;
+use Symfony\Component\Validator\Validation;
 
 final class ApiMultipartCsrfTest extends TestCase
 {
@@ -39,6 +43,7 @@ final class ApiMultipartCsrfTest extends TestCase
     /** @var array<string, mixed>|null */
     private ?array $received = null;
     private string $file;
+    private ?string $postMaxSize = null;
 
     protected function setUp(): void
     {
@@ -153,6 +158,65 @@ final class ApiMultipartCsrfTest extends TestCase
         self::assertNull($this->received);
     }
 
+    public function testOversizedPostWithoutTokenIsRejectedWithoutCallback(): void
+    {
+        $this->setPostMaxSize('1K');
+        try {
+            foreach ([true, false] as $withToken) {
+                $post = ['title' => 'T'] + ($withToken ? ['_token' => $this->token()] : []);
+                $request = Request::create('/t', 'POST', $post, [], [], ['CONTENT_TYPE' => 'multipart/form-data', 'CONTENT_LENGTH' => 5000]);
+                try {
+                    $this->call($request);
+                    self::fail('Expected 413.');
+                } catch (HttpException $e) {
+                    self::assertSame(413, $e->getStatusCode());
+                }
+                self::assertNull($this->received);
+            }
+        } finally {
+            $this->postMaxSize = null;
+        }
+    }
+
+    public function testPostWithinLimitAndUnlimitedPostMaxSizeAreAccepted(): void
+    {
+        foreach (['1K' => 500, '0' => 5000000, '-1' => 5000000] as $max => $length) {
+            $this->setPostMaxSize((string) $max);
+            try {
+                $this->call(Request::create('/t', 'POST', ['title' => 'T', '_token' => $this->token()], [], [], ['CONTENT_TYPE' => 'multipart/form-data', 'CONTENT_LENGTH' => $length]));
+            } finally {
+                $this->postMaxSize = null;
+            }
+            self::assertSame('T', $this->received['title'] ?? null, "post_max_size=$max");
+        }
+    }
+
+    public function testShorthandPostMaxSizeIsHonoured(): void
+    {
+        $this->setPostMaxSize('1M');
+        try {
+            $this->call(Request::create('/t', 'POST', ['title' => 'T', '_token' => $this->token()], [], [], ['CONTENT_TYPE' => 'multipart/form-data', 'CONTENT_LENGTH' => 1048576]));
+            self::assertNotNull($this->received);
+            $this->expectException(HttpException::class);
+            $this->call(Request::create('/t', 'POST', ['title' => 'T'], [], [], ['CONTENT_TYPE' => 'multipart/form-data', 'CONTENT_LENGTH' => 1048577]));
+        } finally {
+            $this->postMaxSize = null;
+        }
+    }
+
+    public function testRealValidatorExtensionKeepsCsrfWorking(): void
+    {
+        $this->call($this->multipart(['title' => 'T']), true, true);
+        self::assertNull($this->received);
+        $this->call($this->multipart(['title' => 'T', '_token' => $this->token()]), true, true);
+        self::assertSame('T', $this->received['title'] ?? null);
+    }
+
+    private function setPostMaxSize(string $value): void
+    {
+        $this->postMaxSize = $value;
+    }
+
     private function token(): string
     {
         return $this->tokens->getToken('multipart_form')->getValue();
@@ -164,7 +228,7 @@ final class ApiMultipartCsrfTest extends TestCase
         return Request::create('/t', $method, $post, [], ['doc' => new UploadedFile($this->file, 'a.txt', null, null, true)], ['CONTENT_TYPE' => 'multipart/form-data']);
     }
 
-    private function call(Request $request, bool $csrf = true): void
+    private function call(Request $request, bool $csrf = true, bool $validator = false): void
     {
         $this->received = null;
         $stack = new RequestStack();
@@ -182,15 +246,39 @@ final class ApiMultipartCsrfTest extends TestCase
                 $this->container = $container;
             }
 
+            public ?string $postMaxSize = null;
+
+            protected function createServerParams(): ServerParams
+            {
+                $max = $this->postMaxSize;
+
+                return new class($this->container->get('request_stack'), $max) extends ServerParams {
+                    public function __construct(RequestStack $stack, private readonly ?string $max)
+                    {
+                        parent::__construct($stack);
+                    }
+
+                    public function getNormalizedIniPostMaxSize(): string
+                    {
+                        return $this->max ?? parent::getNormalizedIniPostMaxSize();
+                    }
+                };
+            }
+
             public function run(FormInterface $form, callable $callable): mixed
             {
                 return $this->handleApiCall($form, $callable);
             }
         };
 
-        $factory = Forms::createFormFactoryBuilder()->addExtension(new HttpFoundationExtension())->addExtension(new CsrfExtension($this->tokens))->getFormFactory();
+        $builder = Forms::createFormFactoryBuilder()->addExtension(new HttpFoundationExtension())->addExtension(new CsrfExtension($this->tokens));
+        if ($validator) {
+            $builder->addExtension(new ValidatorExtension(Validation::createValidator()));
+        }
+        $factory = $builder->getFormFactory();
         $form = $factory->create(MultipartCsrfForm::class, null, ['csrf_protection' => $csrf]);
 
+        $host->postMaxSize = $this->postMaxSize;
         $host->run($form, function (array $data) {
             $this->received = $data;
 

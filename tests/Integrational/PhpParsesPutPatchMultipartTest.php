@@ -60,12 +60,34 @@ final class PhpParsesPutPatchMultipartTest extends TestCase
 
         self::assertIsString($response);
         self::assertSame(
-            ['method' => $method, 'request' => ['title' => 'hi', 'n' => ['a' => '1']], 'files' => ['f' => 'a.txt']],
+            ['method' => $method, 'request' => ['title' => 'hi', 'n' => ['a' => '1']], 'oversized' => false, 'files' => ['f' => 'a.txt']],
             \json_decode($response, true, 512, \JSON_THROW_ON_ERROR),
         );
     }
 
-    private function startServer(): int
+    public function testOversizedPostIsDroppedByPhpAndDetected(): void
+    {
+        $port = $this->startServer('1K');
+        $response = \file_get_contents("http://127.0.0.1:$port/", false, \stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => 'Content-Type: application/x-www-form-urlencoded',
+            'content' => 'title='.\str_repeat('a', 4096),
+            'ignore_errors' => true,
+        ]]));
+
+        self::assertIsString($response);
+        // PHP 8.6's built-in server rejects the request itself; older runtimes run the script with an empty POST.
+        if (\str_contains($http_response_header[0] ?? '', '413')) {
+            self::assertTrue(true);
+
+            return;
+        }
+        $data = \json_decode($response, true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame([], $data['request']);
+        self::assertTrue($data['oversized']);
+    }
+
+    private function startServer(string $postMaxSize = '8M'): int
     {
         $socket = \stream_socket_server('tcp://127.0.0.1:0');
         if (false === $socket) {
@@ -75,7 +97,7 @@ final class PhpParsesPutPatchMultipartTest extends TestCase
         \fclose($socket);
 
         $this->server = \proc_open(
-            [\PHP_BINARY, '-S', "127.0.0.1:$port", \dirname(__DIR__).'/Fixtures/dump-request.php'],
+            [\PHP_BINARY, '-d', "post_max_size=$postMaxSize", '-S', "127.0.0.1:$port", \dirname(__DIR__).'/Fixtures/dump-request.php'],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
         );
