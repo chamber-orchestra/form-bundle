@@ -22,7 +22,7 @@ A Symfony 8 bundle that simplifies JSON-first form handling for REST APIs. It pr
 - **Translatable error normalizer** (`ProblemNormalizer`) for localized exception messages in problem detail responses
 - **`UniqueField` validation constraint** for Doctrine repositories with multi-field checks, closure-based exclusions, and custom normalizers
 - **`TelExtension`** to strip non-digit characters from phone number input
-- **`CollectionUtils`** for syncing Doctrine collections (add new / remove stale items)
+- **`CollectionUtils`** for syncing Doctrine collections. Plain ArrayCollection instances containing objects use identity-based indexing and keyed removals. Custom and persistent collections keep their removal hooks. Retained keys and order are preserved.
 
 ## Requirements
 

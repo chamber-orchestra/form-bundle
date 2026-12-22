@@ -77,6 +77,45 @@ final class CollectionUtilsTest extends TestCase
         self::assertSame(['x' => 'a', 'z' => 'c', 0 => 'd'], $source->toArray());
     }
 
+    public function testObjectSyncPreservesSparseKeysAndRepeatedExistingReferences(): void
+    {
+        $keep = new \stdClass();
+        $drop = new \stdClass();
+        $new = new \stdClass();
+        $source = new ArrayCollection([3 => $drop, 'left' => $keep, 11 => $keep, 16 => $drop]);
+        CollectionUtils::sync($source, ['new' => $new, 5 => $keep, 6 => $new]);
+
+        self::assertSame(['left' => $keep, 11 => $keep, 17 => $new], $source->toArray());
+    }
+
+    public function testObjectSyncPreservesCustomRemovalHooks(): void
+    {
+        $source = new class([new \stdClass(), new \stdClass()]) extends ArrayCollection {
+            public int $removals = 0;
+
+            public function removeElement(mixed $element): bool
+            {
+                ++$this->removals;
+
+                return parent::removeElement($element);
+            }
+        };
+        CollectionUtils::sync($source, [$source->first()]);
+
+        self::assertSame(1, $source->removals);
+        self::assertCount(1, $source);
+    }
+
+    public function testMixedTargetUsesStrictComparisonWithoutPartialWrites(): void
+    {
+        $keep = new \stdClass();
+        $new = new \stdClass();
+        $source = new ArrayCollection([$keep, new \stdClass()]);
+        CollectionUtils::sync($source, [$new, $keep, 1, '1', $new]);
+
+        self::assertSame([0 => $keep, 2 => $new, 3 => 1, 4 => '1'], $source->toArray());
+    }
+
     public function testSyncAcceptsGeneratorAndEmptyTargets(): void
     {
         $source = new ArrayCollection([1, 2]);

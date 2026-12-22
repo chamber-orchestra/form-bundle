@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ChamberOrchestra\FormBundle\Utils;
 
+use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 
 final class CollectionUtils
@@ -26,8 +27,14 @@ final class CollectionUtils
      */
     public static function sync(Collection $source, iterable $target): void
     {
-        $target = \is_array($target) ? \array_values($target) : \iterator_to_array($target, false);
+        $target = \is_array($target) ? $target : \iterator_to_array($target, false);
         $current = $source->toArray();
+
+        // Only the concrete ArrayCollection guarantees stable keys and no custom removal hooks.
+        if (ArrayCollection::class === $source::class
+            && ($current === $target || self::syncObjects($source, $current, $target))) {
+            return;
+        }
 
         $existing = new self($current);
         $wanted = new self($target);
@@ -46,6 +53,45 @@ final class CollectionUtils
                 $source->removeElement($item);
             }
         }
+    }
+
+    /**
+     * @template T
+     *
+     * @param Collection<array-key, T> $source
+     * @param array<array-key, T>      $current
+     * @param array<array-key, T>      $target
+     */
+    private static function syncObjects(Collection $source, array $current, array $target): bool
+    {
+        // Check the complete input before mutating the collection. Mixed values use the general path.
+        $present = [];
+        foreach ($current as $item) {
+            if (!\is_object($item)) {
+                return false;
+            }
+            $present[\spl_object_id($item)] = false;
+        }
+        foreach ($target as $item) {
+            if (!\is_object($item)) {
+                return false;
+            }
+        }
+
+        foreach ($target as $item) {
+            $id = \spl_object_id($item);
+            if (!isset($present[$id])) {
+                $source->add($item);
+            }
+            $present[$id] = true;
+        }
+        foreach ($current as $key => $item) {
+            if (!$present[\spl_object_id($item)]) {
+                $source->remove($key);
+            }
+        }
+
+        return true;
     }
 
     /** @var array<string, true> */
