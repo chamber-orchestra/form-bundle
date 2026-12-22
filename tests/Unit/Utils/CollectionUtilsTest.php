@@ -77,6 +77,29 @@ final class CollectionUtilsTest extends TestCase
         self::assertSame(['x' => 'a', 'z' => 'c', 0 => 'd'], $source->toArray());
     }
 
+    public function testSyncRemovesNonReflexiveValuesByKey(): void
+    {
+        $source = new ArrayCollection(['left' => \NAN, 'right' => 3.5]);
+
+        CollectionUtils::sync($source, [3.5]);
+
+        self::assertSame(['right' => 3.5], $source->toArray());
+    }
+
+    public function testSyncKeepsDistinctNumericStringsAndSparseKeys(): void
+    {
+        $source = new ArrayCollection(['keep' => '1', 5 => 1, 11 => '1', 24 => '01', 30 => 0]);
+
+        CollectionUtils::sync($source, (static function () {
+            yield 'same' => '1';
+            yield 'same' => '0';
+            yield 'same' => '0';
+            yield 'same' => -1;
+        })());
+
+        self::assertSame(['keep' => '1', 11 => '1', 31 => '0', 32 => -1], $source->toArray());
+    }
+
     public function testObjectSyncPreservesSparseKeysAndRepeatedExistingReferences(): void
     {
         $keep = new \stdClass();
