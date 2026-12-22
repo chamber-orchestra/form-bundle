@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Forms;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,11 +45,12 @@ final class ApiFormTraitTest extends TestCase
             ['CONTENT_TYPE' => 'application/json'],
             \json_encode(['payload' => ['id' => 1]], \JSON_THROW_ON_ERROR)
         );
-        $request->files->set('file', ['name' => 'upload.txt']);
+        $file = new UploadedFile(__FILE__, 'upload.txt', test: true);
+        $request->files->set('file', $file);
 
         $result = $host->exposeConvertRequestToArray($request);
 
-        self::assertSame(['payload' => ['id' => 1], 'file' => ['name' => 'upload.txt']], $result);
+        self::assertSame(['payload' => ['id' => 1], 'file' => $file], $result);
     }
 
     public function testConvertRequestToArrayUsesRequestBagForMultipartAndFilesWin(): void
@@ -63,10 +65,11 @@ final class ApiFormTraitTest extends TestCase
         };
 
         $request = Request::create('/test', 'POST', ['title' => 'T', 'a' => ['b' => '1', 'file' => 'x'], '_token' => 't']);
-        $request->files->set('a', ['file' => ['name' => 'upload.txt']]);
+        $file = new UploadedFile(__FILE__, 'upload.txt', test: true);
+        $request->files->set('a', ['file' => $file]);
 
         self::assertSame(
-            ['title' => 'T', 'a' => ['b' => '1', 'file' => ['name' => 'upload.txt']], '_token' => 't'],
+            ['title' => 'T', 'a' => ['b' => '1', 'file' => $file], '_token' => 't'],
             $host->exposeConvertRequestToArray($request)
         );
     }
@@ -138,11 +141,12 @@ final class ApiFormTraitTest extends TestCase
         };
 
         $request = Request::create('/test', 'POST');
-        $request->files->set('file', ['name' => 'upload.txt']);
+        $file = new UploadedFile(__FILE__, 'upload.txt', test: true);
+        $request->files->set('file', $file);
 
         $result = $host->exposeConvertRequestToArray($request);
 
-        self::assertSame(['file' => ['name' => 'upload.txt']], $result);
+        self::assertSame(['file' => $file], $result);
     }
 
     public function testPatchKeepsOmittedFieldsAndAppliesExplicitNull(): void

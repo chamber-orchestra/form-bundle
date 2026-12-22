@@ -44,7 +44,7 @@ final class FailureViewTest extends TestCase
 
     public function testDefaultTitleDerivedFromStatusCode(): void
     {
-        $normalizer = $this->createMock(NormalizerInterface::class);
+        $normalizer = $this->createStub(NormalizerInterface::class);
         $normalizer->method('normalize')->willReturnCallback(static fn (array $data) => $data);
 
         $badRequest = new FailureView(JsonResponse::HTTP_BAD_REQUEST);
