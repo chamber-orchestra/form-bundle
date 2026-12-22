@@ -16,6 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Form\FormFactoryInterface;
 use Tests\Integrational\Entity\TestUser;
 
@@ -57,7 +58,7 @@ final class HiddenEntityTypeQueryBuilderIntegrationTest extends TestCase
         self::assertSame($user->id, $form->getData()?->id);
     }
 
-    public function testSharedQueryBuilderIsNotMutatedAndKeepsScope(): void
+    public function testSharedQueryBuilderKeepsScopeAndReusesQueryCache(): void
     {
         $kernel = new TestKernel('test', true);
         $kernel->boot();
@@ -77,9 +78,12 @@ final class HiddenEntityTypeQueryBuilderIntegrationTest extends TestCase
         \array_map($em->persist(...), [$a1, $a2, $b1]);
         $em->flush();
 
+        $em->getConfiguration()->setQueryCache($cache = new ArrayAdapter());
+        // Reserve the preferred parameter name and its first suffix for the caller.
         $scoped = $em->getRepository(TestUser::class)->createQueryBuilder('u')
-            ->where('u.email LIKE :tenant')
-            ->setParameter('tenant', '%@a.test');
+            ->where('u.email LIKE :hidden_id AND u.id <> :hidden_id_1')
+            ->setParameter('hidden_id', '%@a.test')
+            ->setParameter('hidden_id_1', 0);
         $dqlBefore = $scoped->getDQL();
         $options = ['class' => TestUser::class, 'data_class' => null, 'query_builder' => $scoped];
 
@@ -96,6 +100,7 @@ final class HiddenEntityTypeQueryBuilderIntegrationTest extends TestCase
         self::assertSame($a2->id, $second->getData()?->id);
         self::assertFalse($foreign->isSynchronized());
         self::assertSame($dqlBefore, $scoped->getDQL());
-        self::assertCount(1, $scoped->getParameters());
+        self::assertCount(2, $scoped->getParameters());
+        self::assertCount(1, $cache->getValues(), 'Changing the submitted ID should reuse the same compiled DQL.');
     }
 }

@@ -177,7 +177,14 @@ class HiddenEntityType extends AbstractType
         }
 
         $alias = $aliases[0];
-        $param = 'param_'.\bin2hex(\random_bytes(8));
+        // Doctrine keys compiled queries by DQL. Keep the name stable without
+        // taking over a caller's bound parameter or an unbound placeholder.
+        $dql = $qb->getDQL();
+        $param = 'hidden_id';
+        $suffix = 0;
+        while (null !== $qb->getParameter($param) || \str_contains($dql, ':'.$param)) {
+            $param = 'hidden_id_'.++$suffix;
+        }
 
         $qb
             ->andWhere($qb->expr()->eq(\sprintf('%s.%s', $alias, $idFieldName), ':'.$param))
