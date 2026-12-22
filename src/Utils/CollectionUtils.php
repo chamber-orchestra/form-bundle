@@ -32,7 +32,11 @@ final class CollectionUtils
      */
     public static function sync(Collection $source, iterable $target): void
     {
-        $target = \is_array($target) ? $target : \iterator_to_array($target, false);
+        if (!\is_array($target)) {
+            // Native ArrayCollection exposes its array by copy-on-write. Subclasses
+            // can override iteration to filter or reorder their elements.
+            $target = ArrayCollection::class === $target::class ? $target->toArray() : \iterator_to_array($target, false);
+        }
         $current = $source->toArray();
 
         // Only the concrete ArrayCollection guarantees stable keys and no custom removal hooks.

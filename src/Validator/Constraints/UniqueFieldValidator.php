@@ -177,7 +177,7 @@ class UniqueFieldValidator extends ConstraintValidator
     /** @phpstan-assert non-empty-string $field */
     private function assertValidFieldName(mixed $field): void
     {
-        if (!\is_string($field) || !\preg_match('/^[a-zA-Z_][a-zA-Z0-9_.]*$/', $field)) {
+        if (!\is_string($field) || !\preg_match('/^[a-zA-Z_][a-zA-Z0-9_.]*$/D', $field)) {
             throw new ConstraintDefinitionException(\sprintf('Invalid field name "%s" in constraint criteria.', \is_string($field) ? $field : \get_debug_type($field)));
         }
     }

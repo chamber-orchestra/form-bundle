@@ -131,6 +131,15 @@ final class UniqueFieldValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    public function testFinalLineBreakIsNotPartOfAFieldName(): void
+    {
+        $constraint = new UniqueField();
+        $constraint->entityClass = DummyEntity::class;
+        $constraint->fields = ["email\n"];
+        $this->expectException(ConstraintDefinitionException::class);
+        $this->validator->validate('value', $constraint);
+    }
+
     public function testInvalidFieldNameThrows(): void
     {
         $constraint = new UniqueField();

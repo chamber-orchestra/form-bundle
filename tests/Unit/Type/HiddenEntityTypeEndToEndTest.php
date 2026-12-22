@@ -22,6 +22,24 @@ use Symfony\Component\Form\Forms;
 
 final class HiddenEntityTypeEndToEndTest extends TestCase
 {
+    public function testRejectsTrailingNewlineBeforeBuildingThePredicate(): void
+    {
+        $metadata = $this->createStub(ClassMetadata::class);
+        $metadata->method('hasField')->willReturn(true);
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('getClassMetadata')->willReturn($metadata);
+        $form = Forms::createFormFactoryBuilder()->addType(new HiddenEntityType($em))->getFormFactory()
+            ->create(HiddenEntityType::class, null, [
+                'class' => EndToEndEntity::class,
+                'data_class' => null,
+                'choice_value' => "id\n",
+                'query_builder' => new \Doctrine\ORM\QueryBuilder($em),
+            ]);
+        $this->expectException(\ChamberOrchestra\FormBundle\Exception\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid field name');
+        $form->submit('1');
+    }
+
     public function testTransformsEntityToIdAndBack(): void
     {
         $entity = new EndToEndEntity(1);

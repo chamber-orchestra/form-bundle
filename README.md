@@ -22,14 +22,14 @@ A Symfony 8 bundle that simplifies JSON-first form handling for REST APIs. It pr
 - **Translatable error normalizer** (`ProblemNormalizer`) for localized exception messages in problem detail responses
 - **`UniqueField` validation constraint** for Doctrine repositories with multi-field checks, closure-based exclusions, and custom normalizers
 - **`TelExtension`** to strip non-digit characters from phone number input
-- **`CollectionUtils`** for syncing Doctrine collections. A single index tracks objects by identity and distinguishes integers, strings, booleans and null. Plain `ArrayCollection` instances remove obsolete values by key. Custom and persistent collections keep their removal hooks. Retained keys and order are preserved.
+- **`CollectionUtils`** for syncing Doctrine collections. A single index tracks objects by identity and distinguishes integers, strings, booleans and null. For a plain `ArrayCollection` target, the synchronizer reads the backing array directly. Subclasses and generators keep their iteration order. Plain `ArrayCollection` sources remove obsolete values by key. Custom and persistent collections keep their removal hooks. Retained keys and order are preserved.
 
 ## Requirements
 
 - PHP ^8.5
 - Symfony 8.2 components (framework-bundle, form, validator, config, dependency-injection, runtime, translation, clock)
-- Doctrine ORM 3.6
-- [chamber-orchestra/view-bundle](https://github.com/chamber-orchestra/view-bundle) 8.0
+- Doctrine ORM 3.8
+- [chamber-orchestra/view-bundle](https://github.com/chamber-orchestra/view-bundle) 8.2
 
 ## Installation
 

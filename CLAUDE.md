@@ -72,6 +72,8 @@ Services are autowired and autoconfigured via `src/Resources/config/services.php
 
 ## Testing
 
+Check `CollectionUtils::sync()` with sparse keys, duplicate values and custom iterators. Only the exact Doctrine `ArrayCollection` class can skip iteration. Field validation must consume the entire input, including a trailing newline.
+
 - **Unit tests**: `tests/Unit/` - Test individual classes in isolation
 - **Integration tests**: `tests/Integrational/` - Test bundle integration with Symfony and Doctrine
 - **Test kernel**: `tests/Integrational/TestKernel.php` boots minimal Symfony application with FrameworkBundle, ChamberOrchestraViewBundle, ChamberOrchestraFormBundle, and optionally DoctrineBundle with in-memory SQLite

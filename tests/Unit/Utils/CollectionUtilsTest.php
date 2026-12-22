@@ -17,6 +17,22 @@ use PHPUnit\Framework\TestCase;
 
 final class CollectionUtilsTest extends TestCase
 {
+    public function testSparseTargetCollectionAndCustomIterationOrder(): void
+    {
+        $source = new ArrayCollection([4 => 'keep', 9 => 'old']);
+        CollectionUtils::sync($source, new ArrayCollection([20 => 'new', 4 => 'keep', 99 => 'new']));
+        self::assertSame([4 => 'keep', 10 => 'new'], $source->toArray());
+
+        $custom = new class(['ignored']) extends ArrayCollection {
+            public function getIterator(): \ArrayIterator
+            {
+                return new \ArrayIterator(['visible']);
+            }
+        };
+        CollectionUtils::sync($source, $custom);
+        self::assertSame([11 => 'visible'], $source->toArray());
+    }
+
     public function testSyncAddsAndRemovesItems(): void
     {
         $source = new ArrayCollection([1, 2, 3]);
