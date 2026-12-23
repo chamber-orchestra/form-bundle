@@ -11,11 +11,13 @@
 
 A Symfony 8 bundle that simplifies JSON-first form handling for REST APIs. It provides controller traits for the submit/validate/response flow, specialized API form types with CSRF disabled, reusable data transformers, Doctrine-backed uniqueness validation, and structured error responses following [RFC 9457 (Problem Details for HTTP APIs)](https://www.rfc-editor.org/rfc/rfc9457).
 
-## 8.2.4 — Collections and field names
+## 8.2.5 — Validated API input
 
-Collection synchronization indexes scalar values and matches objects by identity. Native ArrayCollection instances can remove stale keys directly. Field names ending in a newline are rejected.
+Use `#[ApiPayload]` and `#[ApiQuery]` to validate JSON and query DTOs without building a form tree. Use `handleApiForm()` for Symfony Form events, dynamic fields, transformers, uploads and partial PATCH updates. Existing `handleApiCall()` remains available.
 
-[Changes since v8.2.3](https://github.com/chamber-orchestra/form-bundle/compare/v8.2.3...v8.2.4)
+DTO validation returns HTTP 422 problem details. DTOs do not apply form trimming or CSRF checks. Enforce authorization and cookie-based CSRF protection in the application. See OpenApiDocBundle 8.2.5 for automatic input documentation.
+
+[Changes since v8.2.4](https://github.com/chamber-orchestra/form-bundle/compare/v8.2.4...v8.2.5)
 
 ## Features
 
@@ -40,7 +42,7 @@ Collection synchronization indexes scalar values and matches objects by identity
 ## Installation
 
 ```bash
-composer require chamber-orchestra/form-bundle:8.0.*
+composer require 'chamber-orchestra/form-bundle:8.2.5'
 ```
 
 Enable the bundle in `config/bundles.php`:
