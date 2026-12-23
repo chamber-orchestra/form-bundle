@@ -54,6 +54,58 @@ return [
 
 ## Usage
 
+### Choosing an API input mode
+
+Use **Symfony Form** when a request depends on Form events, dynamic fields, transformers, uploads, CSRF tokens or partial updates. `ApiFormTrait::handleApiCall()` already skips `createView()` and Twig. Its companion `handleApiForm()` creates a fresh form with initial data and options, then submits through the same path.
+
+```php
+// Inside an AbstractController using ApiFormTrait, on a PATCH route
+return $this->handleApiForm(
+    UpdateProductForm::class,
+    fn (UpdateProductData $data) => $this->products->update($data),
+    data: $existingData,
+    options: ['method' => 'PATCH'],
+);
+```
+
+Use a `MutationForm` subclass here. Omitted PATCH fields keep their current values. Supply options in application code only. The underlying form keeps its configured CSRF policy and runs the normal Symfony lifecycle, including `POST_VALIDATE` when validation is enabled. Place expensive, purely visual work in `buildView()` or `finishView()`. View transformers still participate in converting submitted data.
+
+Use **DTO mapping** for simple JSON commands and query filters with Symfony Serializer and Validator enabled. Only the parameters marked with the bundle attributes opt in. The controller receives validated objects without building a Form tree.
+
+```php
+use ChamberOrchestra\FormBundle\Attribute\ApiPayload;
+use ChamberOrchestra\FormBundle\Attribute\ApiQuery;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Validator\Constraints as Assert;
+
+final readonly class CreateProduct
+{
+    public function __construct(#[Assert\NotBlank] public string $name) {}
+}
+
+final readonly class ProductFilter
+{
+    public function __construct(#[Assert\Positive] public int $page = 1) {}
+}
+
+final class CreateProductAction
+{
+    public function __invoke(
+        #[ApiPayload] CreateProduct $input,
+        #[ApiQuery] ProductFilter $filter,
+    ): JsonResponse {
+        return new JsonResponse(['name' => $input->name, 'page' => $filter->page]);
+    }
+}
+```
+
+Send `POST /products?page=2` with `Content-Type: application/json` and `{"name":"Piano"}`. For a scoped query such as `?filter[page]=2&sort=name`, use `#[ApiQuery(key: 'filter')]`. Strict field checks then apply inside `filter`. Both attributes support `serializationContext` and `validationGroups` and extend Symfony's mapped input attributes for OpenAPI discovery.
+
+- `ApiPayload` requires one JSON object. Empty, malformed or non-object bodies yield **400**, bodies over a configured positive `post_max_size` yield **413**, and unsupported media types yield **415**. JSON and structured `+json` media types are supported.
+- Unknown fields, incompatible types and constraint violations return **422** through `ValidationFailedView` and `ViolationView`. Nested paths use `item.name` and IDs use `item_name`. The DTO adapter leaves `parameters` empty to avoid copying input values. Standard Symfony mapping attributes retain native error handling.
+- DTO input has no Form events, automatic form trimming, file merging, entity lookups or Form CSRF checks. Use dedicated input classes and authorize writes separately. For cookie authentication enforce CSRF independently or use a CSRF-protected form.
+- An omitted DTO field follows Serializer and constructor defaults. Explicit `null` must be compatible with the declared type. Use the Form path when you need to distinguish omitted PATCH fields from explicit nulls on an existing model.
+
 ### Controller Traits
 
 Use `FormTrait` for standard HTML form submissions and `ApiFormTrait` for JSON API endpoints.

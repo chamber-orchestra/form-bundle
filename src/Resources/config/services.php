@@ -23,6 +23,7 @@ return static function (ContainerConfigurator $container): void {
     $services
         ->load('ChamberOrchestra\\FormBundle\\', __DIR__.'/../../')
         ->exclude([
+            __DIR__.'/../../Attribute/',
             __DIR__.'/../../DependencyInjection/',
             __DIR__.'/../../Resources/',
             __DIR__.'/../../Exception/',

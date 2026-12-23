@@ -29,6 +29,22 @@ trait ApiFormTrait
 {
     use FormTrait;
 
+    /**
+     * Build a fresh Symfony Form with application-owned data and options, including for PATCH.
+     *
+     * @param class-string<\Symfony\Component\Form\FormTypeInterface<mixed>> $type
+     * @param array<string,mixed>                                            $options
+     */
+    protected function handleApiForm(string $type, ?callable $callable = null, mixed $data = null, array $options = []): Response|ViewInterface
+    {
+        if (null === $this->getCurrentRequest()) {
+            throw new \LogicException('Cannot handle API call without an active request.');
+        }
+        $form = $this->container->get('form.factory')->create($type, $data, $options);
+
+        return $this->handleApiCall($form, $callable);
+    }
+
     protected function handleApiCall(FormInterface|string $form, ?callable $callable = null): Response|ViewInterface
     {
         $request = $this->getCurrentRequest();

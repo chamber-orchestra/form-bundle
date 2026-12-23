@@ -30,6 +30,13 @@ composer install
 
 **ApiFormTrait** (`src/ApiFormTrait.php`): Extends `FormTrait` for API controllers. Key method is `handleApiCall()` which automatically handles JSON payloads for `MutationForm` types and merges file uploads. Uses `convertRequestToArray()` to parse JSON content and merge with uploaded files.
 
+### API input modes
+
+- Keep `handleApiCall()` for existing endpoints. Use `ApiFormTrait::handleApiForm($type, $callback, data: $model, options: ['method' => 'PATCH'])` to build and submit a fresh form with server-owned initial data and options. Keep Form for dynamic fields, subscribers, transformations, uploads, scoped entity lookups, CSRF and PATCH preserving omitted fields. Never cache live forms. Move only visual work into `buildView()` or `finishView()`. API submission skips both and still needs view transformers.
+- Use `ChamberOrchestra\FormBundle\Attribute\ApiPayload` for one JSON object and `ApiQuery` for filters (optional `key`). Require Symfony Serializer and Validator. Map dedicated DTOs with typed properties and constraints. Preserve the `MapRequestPayload` and `MapQueryString` ancestry for OpenAPI. Pass serializer and validation groups separately. DTOs have no Form events, implicit form trimming, entity authorization or automatic CSRF. Enforce access and CSRF for cookie-authenticated writes. DTO constructor defaults do not implement PATCH updates.
+- `ApiInputListener` runs between controller access checks and Symfony's native payload listener. Scope mapping to the opted-in parameter, keep extra-field rejection and type checks, and avoid changing the shared Request or native mappings. Return the bundle's 422 `ValidationFailedView` with dotted paths, underscore IDs and no raw input parameters. Preserve 400/413/415 for body transport errors.
+- Run `vendor/bin/phpunit --filter 'ApiInputTest|ApiFormEventsTest'` when changing either path. The kernel cases cover mapping and serialized problem details. The form cases compare the event trace, transformed values and errors against native submission, including `POST_VALIDATE`.
+
 ### Form Type Hierarchy
 
 **API Base Types** (`src/Type/Api/`):
