@@ -75,7 +75,9 @@ Use **DTO mapping** for simple JSON commands and query filters with Symfony Seri
 ```php
 use ChamberOrchestra\FormBundle\Attribute\ApiPayload;
 use ChamberOrchestra\FormBundle\Attribute\ApiQuery;
+use ChamberOrchestra\OpenApiDocBundle\Attribute\Operation;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class CreateProduct
@@ -88,13 +90,20 @@ final readonly class ProductFilter
     public function __construct(#[Assert\Positive] public int $page = 1) {}
 }
 
+final readonly class CreateProductResult
+{
+    public function __construct(public string $name, public int $page) {}
+}
+
+#[Operation(responses: [200 => CreateProductResult::class])]
+#[Route('/products', methods: ['POST'])]
 final class CreateProductAction
 {
     public function __invoke(
         #[ApiPayload] CreateProduct $input,
         #[ApiQuery] ProductFilter $filter,
     ): JsonResponse {
-        return new JsonResponse(['name' => $input->name, 'page' => $filter->page]);
+        return new JsonResponse(['data' => new CreateProductResult($input->name, $filter->page)]);
     }
 }
 ```
@@ -105,6 +114,16 @@ Send `POST /products?page=2` with `Content-Type: application/json` and `{"name":
 - Unknown fields, incompatible types and constraint violations return **422** through `ValidationFailedView` and `ViolationView`. Nested paths use `item.name` and IDs use `item_name`. The DTO adapter leaves `parameters` empty to avoid copying input values. Standard Symfony mapping attributes retain native error handling.
 - DTO input has no Form events, automatic form trimming, file merging, entity lookups or Form CSRF checks. Use dedicated input classes and authorize writes separately. For cookie authentication enforce CSRF independently or use a CSRF-protected form.
 - An omitted DTO field follows Serializer and constructor defaults. Explicit `null` must be compatible with the declared type. Use the Form path when you need to distinguish omitted PATCH fields from explicit nulls on an existing model.
+
+#### OpenAPI discovery for DTO actions
+
+The example uses the optional OpenApiDocBundle. Keep each class in its own
+autoloadable file. The scanner reads `__invoke()` on a class with both
+`#[Operation]` and `#[Route]`. A route on a controller method alone is skipped.
+Omit the explicit request schema to infer the DTO. The success schema describes
+the object inside `data`. The generator also documents strict JSON objects,
+query defaults, keyed `deepObject` filters, 422 problem details and transport
+errors. Run `php bin/console openapi-doc:generate` after changing DTOs.
 
 ### Controller Traits
 
