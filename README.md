@@ -11,6 +11,12 @@
 
 A Symfony 8 bundle that simplifies JSON-first form handling for REST APIs. It provides controller traits for the submit/validate/response flow, specialized API form types with CSRF disabled, reusable data transformers, Doctrine-backed uniqueness validation, and structured error responses following [RFC 9457 (Problem Details for HTTP APIs)](https://www.rfc-editor.org/rfc/rfc9457).
 
+## 8.2.4 — Collections and field names
+
+Collection synchronization indexes scalar values and matches objects by identity. Native ArrayCollection instances can remove stale keys directly. Field names ending in a newline are rejected.
+
+[Changes since v8.2.3](https://github.com/chamber-orchestra/form-bundle/compare/v8.2.3...v8.2.4)
+
 ## Features
 
 - **Controller traits** (`FormTrait`, `ApiFormTrait`) for submit/validate/response flow with null-safe request handling

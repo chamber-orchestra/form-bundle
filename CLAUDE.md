@@ -91,3 +91,7 @@ When writing tests, follow the existing pattern: Unit tests under `tests/Unit/` 
 
 - Requires Symfony 8.2 components, PHP 8.5, Doctrine ORM 3.6, and chamber-orchestra/view-bundle 8.0
 - Main branch is `8.0` for Symfony 8 compatibility
+
+## Regression checks for 8.2.4
+
+Run `CollectionUtilsTest` and `HiddenEntityTypeQueryBuilderIntegrationTest`. Cover duplicate values, sparse keys and custom removal hooks. Preserve caller-owned DQL placeholders.
